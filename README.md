@@ -24,6 +24,15 @@ npm start
 Open `http://localhost:8081` or the Expo QR/URL in Expo Go. Android SDK and a bound emulator or
 USB-connected device are required to open the app automatically.
 
+To test in a browser instead of Android:
+
+```bash
+npm run web
+```
+
+Then open `http://localhost:8081`. Do not open the native Expo manifest URL for Android; use the
+browser server launched by `npm run web`.
+
 ## Test
 
 ```bash
