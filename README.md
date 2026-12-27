@@ -41,13 +41,39 @@ npm start
 
 Press `a` to open Android when an emulator is connected, or scan the QR code with Expo Go.
 
-## Build an APK
+## Build and share an Android APK
 
-An Expo development APK can be produced from the Expo build service; if GitHub Actions/EAS is configured:
+The `preview` profile in `eas.json` creates an installable APK using Expo Application Services
+(EAS). This is the recommended way to share the app with Android testers; it does not require a
+local Android SDK or emulator.
 
 ```bash
+npx eas-cli@latest login
 npx eas-cli@latest build -p android --profile preview
 ```
+
+Sign in with an Expo account when prompted. If EAS asks to configure or link the project, follow
+the prompts. For the first Android build, allow EAS to generate and manage a new Android keystore.
+When the cloud build completes, EAS provides a build page and APK install/download link. Open that
+link on an Android device to install the app. An Expo Go development URL/QR is only for local
+development and is not a substitute for this installable APK.
+
+## Publish to Google Play
+
+For a Play Store release, use the `production` profile. It creates an Android App Bundle (`.aab`),
+which is uploaded to Google Play Console and cannot be installed directly like an APK:
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build -p android --profile production
+```
+
+You need a Google Play Developer account to publish. When the build finishes, download the `.aab`
+from its EAS build page and upload it in Play Console. Store listing setup, review, and release
+rollout are completed in Play Console.
+
+See Expo's [APK guide](https://docs.expo.dev/build-reference/apk/) and
+[internal distribution guide](https://docs.expo.dev/build/internal-distribution/).
 
 ## Assignment files
 
@@ -82,10 +108,12 @@ The photos are from Unsplash and are used under the [Unsplash License](https://u
 
 ## Assignment submission status
 
-The app features, bug-fix component, written decisions, AI-use log, README, tests, and commit history are present in this repository. The following submission items still require external access/action and are not represented by a local code build:
+The app features, bug-fix component, written decisions, AI-use log, README, tests, and commit history
+are present in this repository. The public repository is
+[github.com/piyush06singhal/lemici-reactnative](https://github.com/piyush06singhal/lemici-reactnative).
+The following submission items still require external access/action:
 
-- Publish/share the repository on GitHub.
-- Build and upload an APK (the `preview` EAS profile is configured; an Expo account is required to run the cloud build).
+- Build and share an APK (the `preview` EAS profile is configured; an Expo account is required to run the cloud build).
 - Record and link the required 3–5 minute code walkthrough video.
 - Send the assignment email with the required subject.
 
