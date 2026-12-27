@@ -1,20 +1,62 @@
+import React from 'react';
+import { Pressable, Text } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import type { Product } from './api/products';
+import { CartProvider, useCart } from './store/CartContext';
+import { ProductListScreen } from './screens/ProductListScreen';
+import { ProductDetailScreen } from './screens/ProductDetailScreen';
+import { CartScreen } from './screens/CartScreen';
 
-export default function App() {
+export type RootStackParamList = {
+  Products: undefined;
+  ProductDetail: { product: Product };
+  Cart: undefined;
+};
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+
+function AppNavigation() {
+  const { cart } = useCart();
+  const count = cart.reduce((sum, item) => sum + item.quantity, 0);
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
+    <NavigationContainer>
       <StatusBar style="auto" />
-    </View>
+      <Stack.Navigator screenOptions={{
+        headerStyle: { backgroundColor: '#fff' },
+        headerTintColor: '#2f7d5b',
+        contentStyle: { backgroundColor: '#f7f8fa' },
+      }}>
+        <Stack.Screen
+          name="Products"
+          component={ProductListScreen}
+          options={({ navigation }) => ({
+            title: 'Lemici Grocery',
+            headerRight: () => (
+              <Pressable
+                onPress={() => navigation.navigate('Cart')}
+                style={{ paddingHorizontal: 8, paddingVertical: 6 }}
+              >
+                <Text style={{ color: '#2f7d5b', fontWeight: '800' }}>Cart ({count})</Text>
+              </Pressable>
+            ),
+          })}
+        />
+        <Stack.Screen name="ProductDetail" component={ProductDetailScreen} options={{ title: 'Product' }} />
+        <Stack.Screen name="Cart" component={CartScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <CartProvider>
+        <AppNavigation />
+      </CartProvider>
+    </SafeAreaProvider>
+  );
+}
