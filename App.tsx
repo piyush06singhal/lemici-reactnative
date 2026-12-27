@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, Text } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -19,8 +19,16 @@ export type RootStackParamList = {
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function AppNavigation() {
-  const { cart } = useCart();
+  const { cart, cartHydrated } = useCart();
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
+  if (!cartHydrated) {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator size="large" color="#257553" />
+        <Text style={styles.loadingText}>Preparing your basket…</Text>
+      </View>
+    );
+  }
   return (
     <NavigationContainer>
       <StatusBar style="dark" />
@@ -53,6 +61,11 @@ function AppNavigation() {
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f7f8fa' },
+  loadingText: { color: '#65736a', marginTop: 12, fontWeight: '700' },
+});
 
 export default function App() {
   return (

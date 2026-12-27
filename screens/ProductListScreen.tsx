@@ -21,110 +21,191 @@ export function ProductListScreen({ navigation }: Props) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cacheWarning, setCacheWarning] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [sort, setSort] = useState<'default' | 'name' | 'price'>('default');
   const [retryNonce, setRetryNonce] = useState(0);
   const [category, setCategory] = useState('All');
-  const latestSearch = useRef(0);
+  const [failedPage, setFailedPage] = useState<number | null>(null);
+  const requestVersion = useRef(0);
+  const activePageRequest = useRef<number | null>(null);
   const requestedQuery = useRef('');
   const cachedProducts = useRef<Product[]>([]);
+  const networkProductsLoaded = useRef(false);
 
   useEffect(() => {
     AsyncStorage.getItem(CACHE_KEY).then((cached) => {
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed)) {
-          cachedProducts.current = parsed;
-          setProducts(parsed);
+          const validProducts = parsed.filter((item): item is Product =>
+            item !== null &&
+            typeof item === 'object' &&
+            typeof item.rowKey === 'string' &&
+            typeof item.name === 'string' &&
+            typeof item.category === 'string'
+          );
+          if (!networkProductsLoaded.current) cachedProducts.current = validProducts;
+          setProducts((current) =>
+            current.length > 0 || requestedQuery.current.trim() || networkProductsLoaded.current
+              ? current
+              : validProducts
+          );
         }
       }
-    }).catch(() => {});
+    }).catch(() => setCacheWarning('Saved products could not be read. Refresh while online to rebuild the cache.'));
   }, []);
 
   useEffect(() => {
-    const unsubscribe = NetInfo.addEventListener((state) => setOffline(!state.isConnected));
+    const unsubscribe = NetInfo.addEventListener((state) =>
+      setOffline(state.isConnected === false || state.isInternetReachable === false)
+    );
     return unsubscribe;
   }, []);
 
-  const loadPage = useCallback(async (nextPage = 1, refresh = false) => {
-    if (nextPage === 1) setLoading(refresh ? false : true);
+  const loadPage = useCallback(async (nextPage = 1, refresh = false, expectedVersion?: number) => {
+    const version = expectedVersion ?? ++requestVersion.current;
+    if (version !== requestVersion.current || requestedQuery.current.trim()) return;
+    if (nextPage > 1 && activePageRequest.current !== null) return;
+    activePageRequest.current = version;
+    if (nextPage === 1) setLoading(!refresh);
     else setLoadingMore(true);
     setError(null);
+    setFailedPage(null);
     try {
       const state = await NetInfo.fetch();
-      if (!state.isConnected) {
-        if (cachedProducts.current.length > 0) setProducts(cachedProducts.current);
-        throw new Error('You are offline. Showing cached products.');
+      if (version !== requestVersion.current) return;
+      if (state.isConnected === false || state.isInternetReachable === false) {
+        setOffline(true);
+        if (cachedProducts.current.length > 0) {
+          setProducts(cachedProducts.current);
+          setHasMore(false);
+          setError(null);
+        } else {
+          setError('You are offline and no saved products are available yet.');
+        }
+        return;
       }
       const data = await getProducts(nextPage);
-      const next = nextPage === 1 ? data : [...cachedProducts.current, ...data];
+      if (version !== requestVersion.current) return;
+      networkProductsLoaded.current = true;
+      const next = nextPage === 1
+        ? data
+        : [...cachedProducts.current, ...data.filter((item) =>
+          !cachedProducts.current.some((cached) => cached.rowKey === item.rowKey)
+        )];
       cachedProducts.current = next;
       setProducts(next);
-      await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(next)).catch(() => {});
+      setOffline(false);
+      try {
+        await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(next));
+        setCacheWarning(null);
+      } catch {
+        setCacheWarning('Products loaded, but could not be saved for offline use.');
+      }
+      if (version !== requestVersion.current) return;
       setPage(nextPage);
       setHasMore(data.length === 20);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not load products.');
+      if (version === requestVersion.current) {
+        setError(caught instanceof Error ? caught.message : 'Could not load products.');
+        setFailedPage(nextPage);
+      }
     } finally {
-      setLoading(false); setLoadingMore(false); setRefreshing(false);
+      if (version === requestVersion.current) {
+        setLoading(false);
+        setLoadingMore(false);
+        setRefreshing(false);
+      }
+      if (activePageRequest.current === version) activePageRequest.current = null;
     }
   }, []);
 
-  useEffect(() => { loadPage(1); }, [loadPage]);
-
   useEffect(() => {
     requestedQuery.current = query;
-    const token = ++latestSearch.current;
+    const token = ++requestVersion.current;
+    activePageRequest.current = null;
+    setFailedPage(null);
     if (!query.trim()) {
       setError(null);
-      loadPage(1);
+      setPage(1);
+      setHasMore(true);
+      void loadPage(1, false, token);
       return;
     }
     setLoading(true); setError(null); setProducts([]);
     const timer = setTimeout(async () => {
       try {
         const network = await NetInfo.fetch();
-        if (!network.isConnected) {
+        if (token !== requestVersion.current || requestedQuery.current !== query) return;
+        if (network.isConnected === false || network.isInternetReachable === false) {
           const normalized = query.trim().toLowerCase();
           const cachedMatches = cachedProducts.current.filter((product) =>
             `${product.name} ${product.category}`.toLowerCase().includes(normalized)
           );
-          if (token !== latestSearch.current || requestedQuery.current !== query) return;
           setProducts(cachedMatches);
           setOffline(true);
-          setLoading(false);
           setHasMore(false);
+          if (cachedMatches.length === 0) setError('You are offline and no matching saved products are available.');
           return;
         }
         const results = await searchProducts(query);
-        if (token !== latestSearch.current || requestedQuery.current !== query) return;
+        if (token !== requestVersion.current || requestedQuery.current !== query) return;
         setProducts(results);
         setOffline(false);
         setHasMore(false);
       } catch (caught) {
-        if (token !== latestSearch.current || requestedQuery.current !== query) return;
-        const network = await NetInfo.fetch();
-        if (!network.isConnected) {
-          const normalized = query.trim().toLowerCase();
-          const cachedMatches = cachedProducts.current.filter((product) =>
-            `${product.name} ${product.category}`.toLowerCase().includes(normalized)
-          );
-          setProducts(cachedMatches);
-          setOffline(true);
-          setHasMore(false);
-        } else {
-          setError(caught instanceof Error ? caught.message : 'Search failed.');
+        if (token !== requestVersion.current || requestedQuery.current !== query) return;
+        try {
+          const network = await NetInfo.fetch();
+          if (token !== requestVersion.current || requestedQuery.current !== query) return;
+          if (network.isConnected === false || network.isInternetReachable === false) {
+            const normalized = query.trim().toLowerCase();
+            const cachedMatches = cachedProducts.current.filter((product) =>
+              `${product.name} ${product.category}`.toLowerCase().includes(normalized)
+            );
+            setProducts(cachedMatches);
+            setOffline(true);
+            setHasMore(false);
+            if (cachedMatches.length === 0) setError('You are offline and no matching saved products are available.');
+          } else {
+            setError(caught instanceof Error ? caught.message : 'Search failed.');
+          }
+        } catch {
+          if (token === requestVersion.current && requestedQuery.current === query) {
+            setError(caught instanceof Error ? caught.message : 'Search failed.');
+          }
         }
       } finally {
-        if (token === latestSearch.current) setLoading(false);
+        if (token === requestVersion.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     }, 350);
     return () => clearTimeout(timer);
   }, [query, retryNonce, loadPage]);
 
-  const onRefresh = () => { setRefreshing(true); loadPage(1, true); };
+  const onRefresh = () => {
+    setRefreshing(true);
+    if (query.trim()) setRetryNonce((current) => current + 1);
+    else void loadPage(1, true);
+  };
+  const onQueryChange = (value: string) => {
+    requestVersion.current += 1;
+    activePageRequest.current = null;
+    requestedQuery.current = value;
+    setQuery(value);
+    setProducts([]);
+    setLoading(true);
+    setLoadingMore(false);
+    setRefreshing(false);
+    setError(null);
+    setPage(1);
+    setHasMore(true);
+  };
   const displayed = [...products].sort((a, b) => {
     if (sort === 'name') return a.name.localeCompare(b.name);
     if (sort === 'price') return (a.price ?? Infinity) - (b.price ?? Infinity);
@@ -139,6 +220,7 @@ export function ProductListScreen({ navigation }: Props) {
           <Text style={styles.offlineText}>Offline - showing saved products</Text>
         </View>
       ) : null}
+      {cacheWarning ? <Text style={styles.cacheWarning}>{cacheWarning}</Text> : null}
       <View style={styles.header}>
         <View>
           <Text style={styles.eyebrow}>Fresh delivery</Text>
@@ -159,14 +241,14 @@ export function ProductListScreen({ navigation }: Props) {
         <Text style={styles.searchIcon}>⌕</Text>
         <TextInput
           value={query}
-          onChangeText={setQuery}
+          onChangeText={onQueryChange}
           placeholder="Search groceries"
           placeholderTextColor="#91a097"
           style={styles.search}
           autoCorrect={false}
         />
         {query.length > 0 ? (
-          <Pressable onPress={() => setQuery('')} style={styles.clearSearch} accessibilityLabel="Clear search">
+          <Pressable onPress={() => onQueryChange('')} style={styles.clearSearch} accessibilityLabel="Clear search">
             <Text style={styles.clearText}>×</Text>
           </Pressable>
         ) : null}
@@ -194,7 +276,9 @@ export function ProductListScreen({ navigation }: Props) {
           <Text style={styles.errorText}>{error}</Text>
           <Pressable
             style={styles.retry}
-            onPress={() => query.trim() ? setRetryNonce((current) => current + 1) : loadPage(1)}
+            onPress={() => query.trim()
+              ? setRetryNonce((current) => current + 1)
+              : void loadPage(failedPage ?? 1, (failedPage ?? 1) === 1)}
           >
             <Text style={styles.retryText}>Retry</Text>
           </Pressable>
@@ -213,7 +297,7 @@ export function ProductListScreen({ navigation }: Props) {
             <ProductCard product={item} onPress={() => navigation.navigate('ProductDetail', { product: item })} />
           )}
           onEndReached={() => {
-            if (!query.trim() && hasMore && !loadingMore) loadPage(page + 1);
+            if (!query.trim() && !loading && !error && hasMore && !loadingMore) void loadPage(page + 1);
           }}
           onEndReachedThreshold={0.35}
           refreshing={refreshing}
@@ -258,6 +342,7 @@ const styles = StyleSheet.create({
   sortTextActive: { color: '#257553' },
   offline: { backgroundColor: '#fff3cd', paddingVertical: 8, alignItems: 'center' },
   offlineText: { color: '#664d03', fontSize: 12, fontWeight: '800' },
+  cacheWarning: { color: '#8a5b1d', backgroundColor: '#fff8e8', paddingHorizontal: 12, paddingVertical: 6, fontSize: 11 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   centerText: { textAlign: 'center', marginTop: 40, color: '#666' },
   errorText: { color: '#9b1c1c', marginBottom: 12, textAlign: 'center' },

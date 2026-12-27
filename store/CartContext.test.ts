@@ -43,4 +43,10 @@ describe('cart helpers', () => {
     expect(removeCartItem(cart, product.rowKey)).toHaveLength(1);
     expect(calculateCartTotal(cart)).toBe(5);
   });
+
+  it('ignores invalid quantities instead of allowing a NaN total', () => {
+    const cart: CartItem[] = [{ ...product, quantity: Number.NaN }];
+    expect(calculateCartTotal(cart)).toBe(0);
+    expect(changeCartQuantity(cart, product.rowKey, Number.NaN)).toBe(cart);
+  });
 });

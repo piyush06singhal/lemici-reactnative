@@ -19,7 +19,9 @@ const CartContext = createContext<CartContextValue | null>(null);
 export function addCartItem(cart: CartItem[], product: Product): CartItem[] {
   const existing = cart.find((item) => item.rowKey === product.rowKey);
   if (existing) return cart.map((item) =>
-    item.rowKey === product.rowKey ? { ...item, quantity: item.quantity + 1 } : item
+    item.rowKey === product.rowKey
+      ? { ...item, quantity: Math.min(Number.MAX_SAFE_INTEGER, item.quantity + 1) }
+      : item
   );
   return [...cart, { ...product, quantity: 1 }];
 }
@@ -29,14 +31,24 @@ export function removeCartItem(cart: CartItem[], rowKey: string): CartItem[] {
 }
 
 export function changeCartQuantity(cart: CartItem[], rowKey: string, quantity: number): CartItem[] {
-  if (quantity <= 0) return removeCartItem(cart, rowKey);
-  return cart.map((item) => item.rowKey === rowKey ? { ...item, quantity } : item);
+  if (!Number.isFinite(quantity)) return cart;
+  const normalizedQuantity = Math.floor(quantity);
+  if (normalizedQuantity <= 0) return removeCartItem(cart, rowKey);
+  if (!Number.isSafeInteger(normalizedQuantity)) return cart;
+  return cart.map((item) => item.rowKey === rowKey ? { ...item, quantity: normalizedQuantity } : item);
 }
 
 export function calculateCartTotal(cart: CartItem[]): number {
-  return cart.reduce((sum, item) =>
-    sum + (typeof item.price === 'number' && Number.isFinite(item.price) ? item.price * item.quantity : 0),
-  0);
+  return cart.reduce((sum, item) => {
+    if (
+      typeof item.price !== 'number' ||
+      !Number.isFinite(item.price) ||
+      !Number.isSafeInteger(item.quantity) ||
+      item.quantity <= 0
+    ) return sum;
+    const total = sum + item.price * item.quantity;
+    return Number.isFinite(total) ? total : sum;
+  }, 0);
 }
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
@@ -44,6 +56,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [cartHydrated, setCartHydrated] = useState(false);
   const loaded = useRef(false);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     AsyncStorage.getItem(CART_KEY)
@@ -54,7 +67,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             .filter((item) => item && typeof item.rowKey === 'string')
             .map((item) => ({
               ...item,
-              quantity: Number.isFinite(Number(item.quantity)) ? Math.max(1, Math.floor(Number(item.quantity))) : 1,
+              quantity: Number.isSafeInteger(Number(item.quantity)) && Number(item.quantity) > 0
+                ? Number(item.quantity)
+                : 1,
               price: typeof item.price === 'number' && Number.isFinite(item.price) ? item.price : null,
             }))
           );
@@ -66,9 +81,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!loaded.current) return;
-    AsyncStorage.setItem(CART_KEY, JSON.stringify(cart)).catch(() =>
-      setStorageWarning('Could not save the cart. It will be kept until this app closes.')
-    );
+    const snapshot = JSON.stringify(cart);
+    saveQueue.current = saveQueue.current.then(async () => {
+      try {
+        await AsyncStorage.setItem(CART_KEY, snapshot);
+      } catch {
+        setStorageWarning('Could not save the cart. It will be kept until this app closes.');
+      }
+    });
   }, [cart]);
 
   const addToCart = (product: Product) => {

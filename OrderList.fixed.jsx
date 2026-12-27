@@ -1,5 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, TextInput, ActivityIndicator } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, TextInput, ActivityIndicator, Pressable } from 'react-native';
+
+const normalizeOrders = (data) => {
+  if (!Array.isArray(data)) throw new Error('The orders response was not a list.');
+  return data
+    .filter((order) => order && typeof order === 'object' && !Array.isArray(order))
+    .map((order, index) => ({
+      ...order,
+      rowKey: `${String(order.id ?? 'order')}-${index}`,
+      qty: Number.isFinite(Number(order.qty)) ? Number(order.qty) : 0,
+    }));
+};
 
 export default function OrderList({ userId }) {
   const [orders, setOrders] = useState([]);
@@ -7,12 +18,19 @@ export default function OrderList({ userId }) {
   const [seconds, setSeconds] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
-    if (!userId) return;
+    if (userId === null || userId === undefined || userId === '') {
+      setOrders([]);
+      setLoading(false);
+      setError('A user ID is required to load orders.');
+      return;
+    }
     const controller = new AbortController();
     setLoading(true);
     setError(null);
+    setOrders([]);
 
     fetch(`https://api.example.com/users/${encodeURIComponent(userId)}/orders`, {
       signal: controller.signal,
@@ -21,27 +39,30 @@ export default function OrderList({ userId }) {
         if (!response.ok) throw new Error(`Request failed (${response.status})`);
         return response.json();
       })
-      .then((data) => setOrders(Array.isArray(data) ? data : []))
+      .then((data) => setOrders(normalizeOrders(data)))
       .catch((caught) => {
-        if (caught.name !== 'AbortError') setError(caught.message || 'Could not load orders.');
+        if (caught instanceof Error && caught.name === 'AbortError') return;
+        setError(caught instanceof Error ? caught.message : 'Could not load orders.');
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
 
     return () => controller.abort();
-  }, [userId]);
+  }, [userId, retryCount]);
 
   useEffect(() => {
     const timer = setInterval(() => setSeconds((current) => current + 1), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  const removeOrder = (orderId) => {
-    setOrders((current) => current.filter((order) => order.id !== orderId));
+  const removeOrder = (rowKey) => {
+    setOrders((current) => current.filter((order) => order.rowKey !== rowKey));
   };
 
-  const addTwo = (orderId) => {
+  const addTwo = (rowKey) => {
     setOrders((current) => current.map((order) =>
-      order.id === orderId ? { ...order, qty: (Number(order.qty) || 0) + 2 } : order
+      order.rowKey === rowKey ? { ...order, qty: order.qty + 2 } : order
     ));
   };
 
@@ -55,17 +76,24 @@ export default function OrderList({ userId }) {
       <TextInput value={query} onChangeText={setQuery} placeholder="Search" />
       <Text>Open for {seconds}s</Text>
       {loading ? <ActivityIndicator /> : null}
-      {error ? <Text>{error}</Text> : null}
+      {error ? (
+        <View>
+          <Text>{error}</Text>
+          <Pressable onPress={() => setRetryCount((current) => current + 1)}>
+            <Text>Retry</Text>
+          </Pressable>
+        </View>
+      ) : null}
       {!loading && !error && filtered.length === 0 ? <Text>No orders found.</Text> : null}
       <FlatList
         data={filtered}
-        keyExtractor={(item, index) => String(item.id ?? `order-${index}`)}
+        keyExtractor={(item) => item.rowKey}
         renderItem={({ item }) => (
           <TouchableOpacity
-            onPress={() => removeOrder(item.id)}
-            onLongPress={() => addTwo(item.id)}
+            onPress={() => removeOrder(item.rowKey)}
+            onLongPress={() => addTwo(item.rowKey)}
           >
-            <Text>{item.name || 'Unnamed order'} x {Number(item.qty) || 0}</Text>
+            <Text>{String(item.name || 'Unnamed order')} x {item.qty}</Text>
           </TouchableOpacity>
         )}
       />

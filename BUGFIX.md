@@ -33,7 +33,7 @@
 ## 7. Search is case-sensitive and the index-based key is unstable
 - **User sees:** Valid names can be hidden by capitalization, and rows may move/reuse incorrectly.
 - **Why:** `includes(query)` is case-sensitive; index keys can change when filtering or removing.
-- **Fix:** Normalize query and names, and key by stable order ID (with an index fallback).
+- **Fix:** Normalize query and names, and create a unique row key from each order ID plus its original response position. This also keeps duplicate or missing IDs from colliding.
 
 ## 8. Messy order fields can crash or display invalid values
 - **User sees:** Blank names or `NaN`/undefined quantities.

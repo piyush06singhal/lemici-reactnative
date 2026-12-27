@@ -59,3 +59,14 @@ npx eas-cli@latest build -p android --profile preview
 - Debug fix: `BUGFIX.md` and `OrderList.fixed.jsx`
 - Decisions: `DECISIONS.md`
 - AI log: `AI_LOG.md`
+
+## Assignment submission status
+
+The app features, bug-fix component, written decisions, AI-use log, README, tests, and commit history are present in this repository. The following submission items still require external access/action and are not represented by a local code build:
+
+- Publish/share the repository on GitHub.
+- Build and upload an APK (the `preview` EAS profile is configured; an Expo account is required to run the cloud build).
+- Record and link the required 3–5 minute code walkthrough video.
+- Send the assignment email with the required subject.
+
+The Android JavaScript bundle, TypeScript check, lint, and unit tests can be validated locally. An Android emulator/device is needed for an on-device runtime walkthrough.

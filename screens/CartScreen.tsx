@@ -29,7 +29,11 @@ export function CartScreen({ navigation }: Props) {
                 <View style={styles.cartImage}><Text style={styles.cartEmoji}>{item.emoji || '🛒'}</Text></View>
                 <View style={styles.info}>
                   <Text style={styles.name} numberOfLines={2}>{item.name}</Text>
-                  <Text style={styles.unitPrice}>${(item.price ?? 0).toFixed(2)} each</Text>
+                  <Text style={styles.unitPrice}>
+                    {typeof item.price === 'number' && Number.isFinite(item.price)
+                      ? `$${item.price.toFixed(2)} each`
+                      : 'Price unavailable'}
+                  </Text>
                 </View>
                 <View style={styles.rightControls}>
                   <Pressable accessibilityLabel={`Remove ${item.name}`} onPress={() => removeFromCart(item.rowKey)}>
