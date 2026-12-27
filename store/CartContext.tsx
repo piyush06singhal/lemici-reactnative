@@ -15,6 +15,29 @@ type CartContextValue = {
 const CART_KEY = '@lemici/cart';
 const CartContext = createContext<CartContextValue | null>(null);
 
+export function addCartItem(cart: CartItem[], product: Product): CartItem[] {
+  const existing = cart.find((item) => item.rowKey === product.rowKey);
+  if (existing) return cart.map((item) =>
+    item.rowKey === product.rowKey ? { ...item, quantity: item.quantity + 1 } : item
+  );
+  return [...cart, { ...product, quantity: 1 }];
+}
+
+export function removeCartItem(cart: CartItem[], rowKey: string): CartItem[] {
+  return cart.filter((item) => item.rowKey !== rowKey);
+}
+
+export function changeCartQuantity(cart: CartItem[], rowKey: string, quantity: number): CartItem[] {
+  if (quantity <= 0) return removeCartItem(cart, rowKey);
+  return cart.map((item) => item.rowKey === rowKey ? { ...item, quantity } : item);
+}
+
+export function calculateCartTotal(cart: CartItem[]): number {
+  return cart.reduce((sum, item) =>
+    sum + (typeof item.price === 'number' && Number.isFinite(item.price) ? item.price * item.quantity : 0),
+  0);
+}
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
@@ -40,24 +63,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [cart]);
 
   const addToCart = (product: Product) => {
-    setCart((current) => {
-      const existing = current.find((item) => item.rowKey === product.rowKey);
-      if (existing) return current.map((item) =>
-        item.rowKey === product.rowKey ? { ...item, quantity: item.quantity + 1 } : item
-      );
-      return [...current, { ...product, quantity: 1 }];
-    });
+    setCart((current) => addCartItem(current, product));
   };
   const removeFromCart = (rowKey: string) =>
-    setCart((current) => current.filter((item) => item.rowKey !== rowKey));
+    setCart((current) => removeCartItem(current, rowKey));
   const changeQuantity = (rowKey: string, quantity: number) =>
-    setCart((current) => quantity <= 0
-      ? current.filter((item) => item.rowKey !== rowKey)
-      : current.map((item) => item.rowKey === rowKey ? { ...item, quantity } : item)
-    );
-  const total = useMemo(() => cart.reduce((sum, item) =>
-    sum + (Number.isFinite(item.price) && item.price != null ? item.price * item.quantity : 0), 0
-  ), [cart]);
+    setCart((current) => changeCartQuantity(current, rowKey, quantity));
+  const total = useMemo(() => calculateCartTotal(cart), [cart]);
 
   return (
     <CartContext.Provider value={{ cart, addToCart, removeFromCart, changeQuantity, total, storageWarning }}>

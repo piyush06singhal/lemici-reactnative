@@ -15,6 +15,24 @@ npm install
 npm run android
 ```
 
+The app is also currently available locally through Expo Go:
+
+```bash
+npm start
+```
+
+Open `http://localhost:8081` or the Expo QR/URL in Expo Go. Android SDK and a bound emulator or
+USB-connected device are required to open the app automatically.
+
+## Test
+
+```bash
+npm test
+npm run typecheck
+npm run lint
+npm run export:android
+```
+
 For the Expo development menu:
 
 ```bash
@@ -28,7 +46,7 @@ Press `a` to open Android when an emulator is connected, or scan the QR code wit
 An Expo development APK can be produced from the Expo build service; if GitHub Actions/EAS is configured:
 
 ```bash
-npx eas build -p android --profile preview
+npx eas-cli@latest build -p android --profile preview
 ```
 
 ## Assignment files

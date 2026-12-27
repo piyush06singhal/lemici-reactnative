@@ -21,14 +21,19 @@ export function ProductListScreen({ navigation }: Props) {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [sort, setSort] = useState<'default' | 'name' | 'price'>('default');
+  const [retryNonce, setRetryNonce] = useState(0);
   const latestSearch = useRef(0);
   const requestedQuery = useRef('');
+  const cachedProducts = useRef<Product[]>([]);
 
   useEffect(() => {
     AsyncStorage.getItem(CACHE_KEY).then((cached) => {
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed)) setProducts(parsed);
+        if (Array.isArray(parsed)) {
+          cachedProducts.current = parsed;
+          setProducts(parsed);
+        }
       }
     }).catch(() => {});
   }, []);
@@ -44,12 +49,17 @@ export function ProductListScreen({ navigation }: Props) {
     setError(null);
     try {
       const state = await NetInfo.fetch();
-      if (!state.isConnected) throw new Error('You are offline. Showing cached products.');
+      if (!state.isConnected) {
+        if (cachedProducts.current.length > 0) setProducts(cachedProducts.current);
+        throw new Error('You are offline. Showing cached products.');
+      }
       const data = await getProducts(nextPage);
-      setProducts((current) => nextPage === 1 ? data : [...current, ...data]);
+      const next = nextPage === 1 ? data : [...cachedProducts.current, ...data];
+      cachedProducts.current = next;
+      setProducts(next);
+      await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(next)).catch(() => {});
       setPage(nextPage);
       setHasMore(data.length === 20);
-      if (nextPage === 1) await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(data));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not load products.');
     } finally {
@@ -67,22 +77,47 @@ export function ProductListScreen({ navigation }: Props) {
       loadPage(1);
       return;
     }
-    setLoading(true); setError(null);
+    setLoading(true); setError(null); setProducts([]);
     const timer = setTimeout(async () => {
       try {
+        const network = await NetInfo.fetch();
+        if (!network.isConnected) {
+          const normalized = query.trim().toLowerCase();
+          const cachedMatches = cachedProducts.current.filter((product) =>
+            `${product.name} ${product.category}`.toLowerCase().includes(normalized)
+          );
+          if (token !== latestSearch.current || requestedQuery.current !== query) return;
+          setProducts(cachedMatches);
+          setOffline(true);
+          setLoading(false);
+          setHasMore(false);
+          return;
+        }
         const results = await searchProducts(query);
         if (token !== latestSearch.current || requestedQuery.current !== query) return;
         setProducts(results);
+        setOffline(false);
         setHasMore(false);
       } catch (caught) {
-        if (token === latestSearch.current && requestedQuery.current === query)
+        if (token !== latestSearch.current || requestedQuery.current !== query) return;
+        const network = await NetInfo.fetch();
+        if (!network.isConnected) {
+          const normalized = query.trim().toLowerCase();
+          const cachedMatches = cachedProducts.current.filter((product) =>
+            `${product.name} ${product.category}`.toLowerCase().includes(normalized)
+          );
+          setProducts(cachedMatches);
+          setOffline(true);
+          setHasMore(false);
+        } else {
           setError(caught instanceof Error ? caught.message : 'Search failed.');
+        }
       } finally {
         if (token === latestSearch.current) setLoading(false);
       }
     }, 350);
     return () => clearTimeout(timer);
-  }, [query, loadPage]);
+  }, [query, retryNonce, loadPage]);
 
   const onRefresh = () => { setRefreshing(true); loadPage(1, true); };
   const displayed = [...products].sort((a, b) => {
@@ -112,7 +147,10 @@ export function ProductListScreen({ navigation }: Props) {
       {!loading && error ? (
         <View style={styles.center}>
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable style={styles.retry} onPress={() => query.trim() ? setQuery(`${query} `) : loadPage(1)}>
+          <Pressable
+            style={styles.retry}
+            onPress={() => query.trim() ? setRetryNonce((current) => current + 1) : loadPage(1)}
+          >
             <Text style={styles.retryText}>Retry</Text>
           </Pressable>
         </View>
