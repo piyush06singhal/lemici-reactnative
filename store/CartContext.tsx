@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Product } from '../api/products';
 
 export type CartItem = Product & { quantity: number };
+export type CartNotice = { id: number; message: string };
 type CartContextValue = {
   cart: CartItem[];
   addToCart: (product: Product) => void;
@@ -11,6 +12,8 @@ type CartContextValue = {
   total: number;
   storageWarning: string | null;
   cartHydrated: boolean;
+  cartNotice: CartNotice | null;
+  dismissCartNotice: () => void;
 };
 
 const CART_KEY = '@lemici/cart';
@@ -55,8 +58,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [cartHydrated, setCartHydrated] = useState(false);
+  const [cartNotice, setCartNotice] = useState<CartNotice | null>(null);
   const loaded = useRef(false);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const nextNoticeId = useRef(0);
 
   useEffect(() => {
     AsyncStorage.getItem(CART_KEY)
@@ -91,9 +96,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     });
   }, [cart]);
 
+  useEffect(() => {
+    if (!cartNotice) return;
+    const timer = setTimeout(() => setCartNotice(null), 3000);
+    return () => clearTimeout(timer);
+  }, [cartNotice]);
+
   const addToCart = (product: Product) => {
     setCart((current) => addCartItem(current, product));
+    setCartNotice({
+      id: ++nextNoticeId.current,
+      message: `${product.name || 'Product'} added to cart`,
+    });
   };
+  const dismissCartNotice = () => setCartNotice(null);
   const removeFromCart = (rowKey: string) =>
     setCart((current) => removeCartItem(current, rowKey));
   const changeQuantity = (rowKey: string, quantity: number) =>
@@ -101,7 +117,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const total = useMemo(() => calculateCartTotal(cart), [cart]);
 
   return (
-    <CartContext.Provider value={{ cart, addToCart, removeFromCart, changeQuantity, total, storageWarning, cartHydrated }}>
+    <CartContext.Provider value={{
+      cart,
+      addToCart,
+      removeFromCart,
+      changeQuantity,
+      total,
+      storageWarning,
+      cartHydrated,
+      cartNotice,
+      dismissCartNotice,
+    }}>
       {children}
     </CartContext.Provider>
   );
