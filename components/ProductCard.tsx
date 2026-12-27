@@ -2,6 +2,7 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Product } from '../api/products';
 import { useCart } from '../store/CartContext';
+import { getProductImageSource } from './productImages';
 
 export function ProductCard({ product, onPress }: { product: Product; onPress: () => void }) {
   const validPrice = typeof product.price === 'number' && Number.isFinite(product.price);
@@ -9,13 +10,12 @@ export function ProductCard({ product, onPress }: { product: Product; onPress: (
   return (
     <Pressable style={styles.card} onPress={onPress}>
       <View style={styles.imageWrap}>
-        {product.image ? (
-          <Image source={{ uri: product.image }} style={styles.image} resizeMode="cover" />
-        ) : (
-          <View style={[styles.image, styles.placeholder]}>
-            <Text style={styles.emoji}>{product.emoji || '🛒'}</Text>
+        <Image source={getProductImageSource(product)} style={styles.image} resizeMode="cover" />
+        {product.image === null ? (
+          <View style={styles.photoBadge}>
+            <Text style={styles.photoBadgeText}>PRODUCT PHOTO</Text>
           </View>
-        )}
+        ) : null}
         {validPrice ? null : <View style={styles.unavailable}><Text style={styles.unavailableText}>Unavailable</Text></View>}
       </View>
       <View style={styles.body}>
@@ -45,8 +45,8 @@ const styles = StyleSheet.create({
   card: { flex: 1, maxWidth: '48.5%', backgroundColor: '#fff', marginHorizontal: '0.75%', marginBottom: 12, borderRadius: 16, overflow: 'hidden', elevation: 2, shadowColor: '#1d2b24', shadowOpacity: 0.07, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
   imageWrap: { height: 128, backgroundColor: '#eef3ef' },
   image: { width: '100%', height: '100%' },
-  placeholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#edf5ef' },
-  emoji: { fontSize: 54 },
+  photoBadge: { position: 'absolute', left: 8, bottom: 8, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 4 },
+  photoBadgeText: { color: '#257553', fontSize: 9, fontWeight: '900', letterSpacing: 0.3 },
   unavailable: { position: 'absolute', left: 8, top: 8, backgroundColor: '#fff', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 4 },
   unavailableText: { color: '#9a5b21', fontSize: 10, fontWeight: '800' },
   body: { padding: 11 },

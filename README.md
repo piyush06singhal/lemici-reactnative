@@ -55,10 +55,30 @@ npx eas-cli@latest build -p android --profile preview
 - Product list/search: `screens/ProductListScreen.tsx`
 - Product detail: `screens/ProductDetailScreen.tsx`
 - Cart: `screens/CartScreen.tsx`
+- Product photos: `assets/products/` and `components/productImages.ts`
 - Cart persistence: `store/CartContext.tsx`
 - Debug fix: `BUGFIX.md` and `OrderList.fixed.jsx`
 - Decisions: `DECISIONS.md`
 - AI log: `AI_LOG.md`
+
+## Product photo sources
+
+Product images are genuine, bundled 480×480 photos, mapped to the matching grocery item. They work without a network connection. Products whose fake API record has `image: null` keep that messy-data condition, while the UI resolves a matching bundled photo from the product name/category rather than showing an unrelated placeholder.
+
+The photos are from Unsplash and are used under the [Unsplash License](https://unsplash.com/license). The license allows free commercial and noncommercial use; attribution is not required. Source image URLs:
+
+| Product | Source |
+|---|---|
+| Apple | https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6 |
+| Milk | https://images.unsplash.com/photo-1550583724-b2692b85b150 |
+| Bread | https://images.unsplash.com/photo-1509440159596-0249088772ff |
+| Banana | https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e |
+| Carrot | https://images.unsplash.com/photo-1445282768818-728615cc910a |
+| Cheese | https://images.unsplash.com/photo-1486297678162-eb2a19b0a32d |
+| Rice | https://images.unsplash.com/photo-1586201375761-83865001e31c |
+| Orange | https://images.unsplash.com/photo-1547514701-42782101795e |
+| Eggs | https://images.unsplash.com/photo-1506976785307-8732e854ad03 |
+| Tomato | https://images.unsplash.com/photo-1546094096-0df4bcaaa337 |
 
 ## Assignment submission status
 

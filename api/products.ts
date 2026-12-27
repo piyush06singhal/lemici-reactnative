@@ -1,16 +1,55 @@
+export const productImageKeys = [
+  'apple',
+  'milk',
+  'bread',
+  'banana',
+  'carrot',
+  'cheese',
+  'rice',
+  'orange',
+  'eggs',
+  'tomato',
+] as const;
+
+export type ProductImageKey = (typeof productImageKeys)[number];
+type ProductCategory = 'Fruits' | 'Vegetables' | 'Dairy' | 'Bakery' | 'Pantry' | 'Drinks';
+
 export type Product = {
   id: number;
   rowKey: string;
   name: string;
   category: string;
   price: number | null;
-  image: string | null;
+  image: ProductImageKey | null;
   description: string;
   emoji?: string;
 };
 
-const categories = ['Fruits', 'Vegetables', 'Dairy', 'Bakery', 'Pantry', 'Drinks'];
-const names = ['Apple', 'Milk', 'Bread', 'Banana', 'Carrot', 'Cheese', 'Rice', 'Orange', 'Eggs', 'Tomato'];
+const names: ProductImageKey[] = [...productImageKeys];
+const displayNames: Record<ProductImageKey, string> = {
+  apple: 'Apple',
+  milk: 'Milk',
+  bread: 'Bread',
+  banana: 'Banana',
+  carrot: 'Carrot',
+  cheese: 'Cheese',
+  rice: 'Rice',
+  orange: 'Orange',
+  eggs: 'Eggs',
+  tomato: 'Tomato',
+};
+const categoryByImageKey: Record<ProductImageKey, ProductCategory> = {
+  apple: 'Fruits',
+  milk: 'Dairy',
+  bread: 'Bakery',
+  banana: 'Fruits',
+  carrot: 'Vegetables',
+  cheese: 'Dairy',
+  rice: 'Pantry',
+  orange: 'Fruits',
+  eggs: 'Dairy',
+  tomato: 'Vegetables',
+};
 const emojis: Record<string, string> = {
   Fruits: '🍎',
   Vegetables: '🥕',
@@ -22,16 +61,17 @@ const emojis: Record<string, string> = {
 
 export const products: Product[] = Array.from({ length: 200 }, (_, index) => {
   const id = index < 8 ? 100 + (index % 4) : 1000 + index;
-  const name = `${names[index % names.length]} ${index + 1}`;
-  const category = categories[index % categories.length];
+  const imageKey = names[index % names.length];
+  const name = `${displayNames[imageKey]} ${index + 1}`;
+  const category = categoryByImageKey[imageKey];
   return {
     id,
     rowKey: `product-${index}-${id}`,
     name,
     category,
     price: index % 29 === 0 ? null : Number((1.5 + (index % 50) * 0.37).toFixed(2)),
-    image: index % 31 === 0 ? null : `https://picsum.photos/seed/grocery-${index}/300/300`,
-    description: `Fresh ${name.toLowerCase()} from the ${categories[index % categories.length].toLowerCase()} aisle.`,
+    image: index % 31 === 0 ? null : imageKey,
+    description: `Fresh ${name.toLowerCase()} from the ${category.toLowerCase()} aisle.`,
     emoji: emojis[category],
   };
 });

@@ -1,8 +1,9 @@
 import React from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../App';
 import { useCart } from '../store/CartContext';
+import { getProductImageSource } from '../components/productImages';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Cart'>;
 
@@ -26,7 +27,7 @@ export function CartScreen({ navigation }: Props) {
             contentContainerStyle={styles.list}
             renderItem={({ item }) => (
               <View style={styles.item}>
-                <View style={styles.cartImage}><Text style={styles.cartEmoji}>{item.emoji || '🛒'}</Text></View>
+                <Image source={getProductImageSource(item)} style={styles.cartImage} />
                 <View style={styles.info}>
                   <Text style={styles.name} numberOfLines={2}>{item.name}</Text>
                   <Text style={styles.unitPrice}>
@@ -81,8 +82,7 @@ const styles = StyleSheet.create({
   shopText: { color: '#fff', fontWeight: '700' },
   list: { padding: 12 },
   item: { backgroundColor: '#fff', borderRadius: 14, padding: 10, marginBottom: 9, flexDirection: 'row', alignItems: 'center' },
-  cartImage: { width: 68, height: 68, borderRadius: 12, backgroundColor: '#edf5ef', alignItems: 'center', justifyContent: 'center' },
-  cartEmoji: { fontSize: 34 },
+  cartImage: { width: 68, height: 68, borderRadius: 12, backgroundColor: '#edf5ef' },
   info: { flex: 1 },
   name: { fontWeight: '800', fontSize: 14, color: '#17251d', marginHorizontal: 10, minHeight: 36 },
   unitPrice: { color: '#718078', fontSize: 12, marginLeft: 10, marginTop: 3 },

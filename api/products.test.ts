@@ -35,6 +35,9 @@ describe('fake grocery API', () => {
   it('includes messy products without crashing', () => {
     expect(products.some((product) => product.image === null)).toBe(true);
     expect(products.some((product) => product.price === null)).toBe(true);
+    expect(products.every((product) =>
+      product.description.toLowerCase().includes(product.category.toLowerCase())
+    )).toBe(true);
   });
 
   it('searches names and categories case-insensitively', async () => {

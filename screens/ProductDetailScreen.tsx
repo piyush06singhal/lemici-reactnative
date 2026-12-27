@@ -3,6 +3,7 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../App';
 import { useCart } from '../store/CartContext';
+import { getProductImageSource } from '../components/productImages';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProductDetail'>;
 
@@ -14,12 +15,7 @@ export function ProductDetailScreen({ route }: Props) {
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         <View style={styles.imageWrap}>
-          {product.image ? <Image source={{ uri: product.image }} style={styles.image} resizeMode="cover" /> : (
-            <View style={[styles.image, styles.placeholder]}>
-              <Text style={styles.emoji}>{product.emoji || '🛒'}</Text>
-              <Text style={styles.imageText}>Image unavailable</Text>
-            </View>
-          )}
+          <Image source={getProductImageSource(product)} style={styles.image} resizeMode="cover" />
           <View style={styles.categoryBadge}><Text style={styles.categoryBadgeText}>{product.category || 'General'}</Text></View>
         </View>
         <View style={styles.infoCard}>
@@ -53,9 +49,6 @@ const styles = StyleSheet.create({
   container: { paddingBottom: 8 },
   imageWrap: { height: 300, backgroundColor: '#edf5ef' },
   image: { width: '100%', height: '100%' },
-  placeholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#edf5ef' },
-  emoji: { fontSize: 90 },
-  imageText: { marginTop: 8, color: '#7b877f', fontWeight: '700' },
   categoryBadge: { position: 'absolute', left: 16, bottom: 16, borderRadius: 16, backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 7 },
   categoryBadgeText: { color: '#257553', fontSize: 12, fontWeight: '900' },
   infoCard: { marginTop: -8, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: '#fff', padding: 20, paddingBottom: 12 },
