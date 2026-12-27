@@ -23,17 +23,20 @@ function AppNavigation() {
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
   return (
     <NavigationContainer>
-      <StatusBar style="auto" />
+      <StatusBar style="dark" />
       <Stack.Navigator screenOptions={{
-        headerStyle: { backgroundColor: '#fff' },
-        headerTintColor: '#2f7d5b',
+        headerStyle: { backgroundColor: '#f7f8fa' },
+        headerTintColor: '#257553',
+        headerTitleStyle: { fontWeight: '800', color: '#17251d' },
+        headerShadowVisible: false,
         contentStyle: { backgroundColor: '#f7f8fa' },
       }}>
         <Stack.Screen
           name="Products"
           component={ProductListScreen}
           options={({ navigation }) => ({
-            title: 'Lemici Grocery',
+            title: '',
+            headerShown: false,
             headerRight: () => (
               <Pressable
                 onPress={() => navigation.navigate('Cart')}

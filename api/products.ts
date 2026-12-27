@@ -6,22 +6,33 @@ export type Product = {
   price: number | null;
   image: string | null;
   description: string;
+  emoji?: string;
 };
 
 const categories = ['Fruits', 'Vegetables', 'Dairy', 'Bakery', 'Pantry', 'Drinks'];
 const names = ['Apple', 'Milk', 'Bread', 'Banana', 'Carrot', 'Cheese', 'Rice', 'Orange', 'Eggs', 'Tomato'];
+const emojis: Record<string, string> = {
+  Fruits: '🍎',
+  Vegetables: '🥕',
+  Dairy: '🥛',
+  Bakery: '🥖',
+  Pantry: '🍚',
+  Drinks: '🥤',
+};
 
 export const products: Product[] = Array.from({ length: 200 }, (_, index) => {
   const id = index < 8 ? 100 + (index % 4) : 1000 + index;
   const name = `${names[index % names.length]} ${index + 1}`;
+  const category = categories[index % categories.length];
   return {
     id,
     rowKey: `product-${index}-${id}`,
     name,
-    category: categories[index % categories.length],
+    category,
     price: index % 29 === 0 ? null : Number((1.5 + (index % 50) * 0.37).toFixed(2)),
     image: index % 31 === 0 ? null : `https://picsum.photos/seed/grocery-${index}/300/300`,
     description: `Fresh ${name.toLowerCase()} from the ${categories[index % categories.length].toLowerCase()} aisle.`,
+    emoji: emojis[category],
   };
 });
 

@@ -1,31 +1,61 @@
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Product } from '../api/products';
+import { useCart } from '../store/CartContext';
 
 export function ProductCard({ product, onPress }: { product: Product; onPress: () => void }) {
   const validPrice = typeof product.price === 'number' && Number.isFinite(product.price);
+  const { addToCart } = useCart();
   return (
     <Pressable style={styles.card} onPress={onPress}>
-      {product.image ? (
-        <Image source={{ uri: product.image }} style={styles.image} />
-      ) : (
-        <View style={[styles.image, styles.placeholder]}><Text>Grocery</Text></View>
-      )}
+      <View style={styles.imageWrap}>
+        {product.image ? (
+          <Image source={{ uri: product.image }} style={styles.image} resizeMode="cover" />
+        ) : (
+          <View style={[styles.image, styles.placeholder]}>
+            <Text style={styles.emoji}>{product.emoji || '🛒'}</Text>
+          </View>
+        )}
+        {validPrice ? null : <View style={styles.unavailable}><Text style={styles.unavailableText}>Unavailable</Text></View>}
+      </View>
       <View style={styles.body}>
         <Text style={styles.name} numberOfLines={2}>{product.name || 'Unnamed product'}</Text>
         <Text style={styles.category}>{product.category || 'General'}</Text>
-        <Text style={styles.price}>{validPrice ? `$${product.price!.toFixed(2)}` : 'Price unavailable'}</Text>
+        <View style={styles.bottomRow}>
+          <Text style={[styles.price, !validPrice && styles.noPrice]}>{validPrice ? `$${product.price!.toFixed(2)}` : 'No price'}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Add ${product.name} to cart`}
+            disabled={!validPrice}
+            onPress={(event) => {
+              event.stopPropagation();
+              addToCart(product);
+            }}
+            style={[styles.addButton, !validPrice && styles.addDisabled]}
+          >
+            <Text style={styles.addText}>+</Text>
+          </Pressable>
+        </View>
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', backgroundColor: '#fff', marginHorizontal: 12, marginVertical: 5, borderRadius: 12, overflow: 'hidden', elevation: 1 },
-  image: { width: 92, height: 92 },
-  placeholder: { backgroundColor: '#e6ece8', alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1, padding: 10, justifyContent: 'center' },
-  name: { fontSize: 16, fontWeight: '700' },
-  category: { color: '#777', marginTop: 3 },
-  price: { color: '#2f7d5b', fontWeight: '700', marginTop: 6 },
+  card: { flex: 1, maxWidth: '48.5%', backgroundColor: '#fff', marginHorizontal: '0.75%', marginBottom: 12, borderRadius: 16, overflow: 'hidden', elevation: 2, shadowColor: '#1d2b24', shadowOpacity: 0.07, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  imageWrap: { height: 128, backgroundColor: '#eef3ef' },
+  image: { width: '100%', height: '100%' },
+  placeholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#edf5ef' },
+  emoji: { fontSize: 54 },
+  unavailable: { position: 'absolute', left: 8, top: 8, backgroundColor: '#fff', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 4 },
+  unavailableText: { color: '#9a5b21', fontSize: 10, fontWeight: '800' },
+  body: { padding: 11 },
+  name: { minHeight: 38, fontSize: 15, lineHeight: 19, fontWeight: '800', color: '#17251d' },
+  category: { color: '#7b877f', marginTop: 3, fontSize: 12 },
+  bottomRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
+  price: { color: '#257553', fontWeight: '900', fontSize: 16 },
+  noPrice: { color: '#9a5b21', fontSize: 12 },
+  addButton: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#257553', alignItems: 'center', justifyContent: 'center' },
+  addDisabled: { backgroundColor: '#bdc5c0' },
+  addText: { color: '#fff', fontSize: 24, lineHeight: 27, fontWeight: '700' },
 });

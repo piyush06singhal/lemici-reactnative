@@ -10,6 +10,7 @@ type CartContextValue = {
   changeQuantity: (rowKey: string, quantity: number) => void;
   total: number;
   storageWarning: string | null;
+  cartHydrated: boolean;
 };
 
 const CART_KEY = '@lemici/cart';
@@ -41,6 +42,7 @@ export function calculateCartTotal(cart: CartItem[]): number {
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
+  const [cartHydrated, setCartHydrated] = useState(false);
   const loaded = useRef(false);
 
   useEffect(() => {
@@ -48,11 +50,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       .then((stored) => {
         if (stored) {
           const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) setCart(parsed.filter((item) => item && item.rowKey));
+          if (Array.isArray(parsed)) setCart(parsed
+            .filter((item) => item && typeof item.rowKey === 'string')
+            .map((item) => ({
+              ...item,
+              quantity: Number.isFinite(Number(item.quantity)) ? Math.max(1, Math.floor(Number(item.quantity))) : 1,
+              price: typeof item.price === 'number' && Number.isFinite(item.price) ? item.price : null,
+            }))
+          );
         }
       })
       .catch(() => setStorageWarning('Saved cart could not be loaded.'))
-      .finally(() => { loaded.current = true; });
+      .finally(() => { loaded.current = true; setCartHydrated(true); });
   }, []);
 
   useEffect(() => {
@@ -72,7 +81,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const total = useMemo(() => calculateCartTotal(cart), [cart]);
 
   return (
-    <CartContext.Provider value={{ cart, addToCart, removeFromCart, changeQuantity, total, storageWarning }}>
+    <CartContext.Provider value={{ cart, addToCart, removeFromCart, changeQuantity, total, storageWarning, cartHydrated }}>
       {children}
     </CartContext.Provider>
   );
